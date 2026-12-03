@@ -4,6 +4,12 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the version follows [Semantic Versioning](https://semver.org/).
 
+## [0.1.5] - 2026-12-03
+
+### Added
+- Context selector `<Kind>[:Type]#n`: the n-th (0-based) context of that kind in graph order, for systems without a
+  name or title (two untitled Initialize contexts could not be told apart). The self-test covers it.
+
 ## [0.1.4] - 2026-12-03
 
 ### Fixed

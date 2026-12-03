@@ -59,7 +59,9 @@ anywhere in VFX HLSL, comments included** (generator breaks: "syntax error: unex
 ## Op reference (one op per line, '#' comments, quote names with spaces)
 Selectors: `Spawn` / `Init` / `Update` / `Output` (or `Output:<TypeName>`, e.g. `Output:VFXLitMeshOutput`);
 `<Kind>@<name>` picks a context by its name or system title (e.g. `Spawn@spawn Circle U`); `#<id>` picks a
-context made by `addctx`, `addsubgraph ctx` or `clippaste` earlier in the same script. Block selector = the block's name (substring ok);
+context made by `addctx`, `addsubgraph ctx` or `clippaste` earlier in the same script. `<Kind>[:Type]#n` picks the n-th
+(0-based) context of that kind in graph order, the order Describe lists them (e.g. `Init#1` = the second Initialize):
+use it for systems without a name or title. Block selector = the block's name (substring ok);
 `"name#n"` = the n-th block with that name (0-based).
 - `copy <src.vfx> <dst.vfx>` - copy (replacing dst) and make dst the target.
 - `open <path.vfx>` - target an existing graph.

@@ -6,6 +6,7 @@
 // so partial edits never stay in memory.
 //
 // Script: one op per line, '#' comments. Quote names with spaces. Context selectors: Spawn, Init, Update, Output,
+// <Kind>#n = the n-th (0-based) context of that kind in graph order (e.g. Init#1 for a second untitled system).
 // Block selector "name#n" = n-th block with that name. <Kind>@<name> picks a context by its name or system title, e.g. "Spawn@spawn Circle U" (quote it when it has spaces),
 // or Output:<TypeName> (e.g. Output:VFXLitMeshOutput). Block selector = substring of the block's name.
 //   copy <src.vfx> <dst.vfx>                 copy (replacing dst) and make dst the target
@@ -789,6 +790,10 @@ public static class VfxGraphOps
         string byName = null;
         int at = sel.IndexOf('@');
         if (at >= 0) { byName = sel.Substring(at + 1); sel = sel.Substring(0, at); }
+        // "<Kind>[:Type]#n": the n-th (0-based) context of that kind in graph order (Describe's order), for systems
+        // without a name or title, e.g. the second untitled Initialize = Init#1
+        int index = -1, hash = sel.LastIndexOf('#');
+        if (byName == null && hash > 0 && int.TryParse(sel.Substring(hash + 1), out var idx)) { index = idx; sel = sel.Substring(0, hash); }
         var parts = sel.Split(':');
         var type = parts[0] switch
         {
@@ -803,6 +808,12 @@ public static class VfxGraphOps
             if (named.Count == 0) throw new Exception($"no {parts[0]} context named '{byName}'; names: [{string.Join(" | ", list.Select(c => c.label + (c.GetData() is VFXDataParticle d2 && !string.IsNullOrEmpty(d2.title) ? " / title " + d2.title : "")))}]"
                 + (parts[0] != "Init" && parts[0] != "Spawn" ? " (a system title belongs to its particle data: removing or relinking the Init first drops it from the Update/Output, so remove those before the Init)" : ""));
             list = named;
+        }
+        if (index >= 0)
+        {
+            var all = list.ToList();
+            if (index >= all.Count) throw new Exception($"no {sel}#{index}: the graph has {all.Count} {sel} context(s)");
+            return all[index];
         }
         // prefer contexts that are part of a connected system (have flow in)
         return list.OrderByDescending(c => c.inputFlowSlot.Any(s => s.link.Count > 0)).FirstOrDefault()
