@@ -616,11 +616,7 @@ public static class VfxGraphOps
                     case "refreshparents":   // refreshparents <subgraph asset path>   prepare + force reimport dependent root .vfx assets in Assets
                     {
                         if (AssetDatabase.LoadMainAssetAtPath(t[1]) == null) throw new Exception("no subgraph asset at " + t[1]);
-                        var parents = AssetDatabase.FindAssets("t:VisualEffectAsset").Select(AssetDatabase.GUIDToAssetPath)
-                            .Where(p => p.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) && p.EndsWith(".vfx", StringComparison.OrdinalIgnoreCase))
-                            .Where(p => !string.Equals(p, t[1], StringComparison.OrdinalIgnoreCase))
-                            .Where(p => AssetDatabase.GetDependencies(p, true).Any(d => string.Equals(d, t[1], StringComparison.OrdinalIgnoreCase)))
-                            .Distinct().OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+                        var parents = FindRootParents(t[1]);
                         foreach (var parentPath in parents)
                         {
                             var parent = VfxGraphTool.LoadGraph(parentPath);
@@ -1104,6 +1100,49 @@ public static class VfxGraphOps
         // attribute that context does not store breaks the GPU compile ("invalid subscript") of the other block
         var fns = System.Text.RegularExpressions.Regex.Matches(System.IO.File.ReadAllText(file), @"\bvoid\s+(\w+)\s*\(\s*inout\s+VFXAttributes").Cast<System.Text.RegularExpressions.Match>().Select(x => x.Groups[1].Value).Distinct().ToList();
         if (fns.Count > 1) log.AppendLine($"{lineNo}: WARNING {file} defines {fns.Count} attribute functions ({string.Join(", ", fns)}): every block compiles the whole file in its own context, so each function may only touch attributes that exist in every context using the file; prefer one function per file");
+    }
+
+    /// Root .vfx assets under Assets/ that use the subgraph, directly or through other subgraphs.
+    /// AssetDatabase.GetDependencies alone misses them: graphs saved with an empty m_SubgraphDependencies (common in
+    /// projects upgraded from older VFX Graph versions) declare no dependency on their subgraphs. So the graph files are
+    /// also scanned for the subgraph's GUID, repeating for every subgraph found that way (nested subgraphs).
+    static List<string> FindRootParents(string subPath)
+    {
+        var graphs = System.IO.Directory.GetFiles("Assets", "*.*", System.IO.SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".vfx", StringComparison.OrdinalIgnoreCase)
+                || f.EndsWith(".vfxoperator", StringComparison.OrdinalIgnoreCase)
+                || f.EndsWith(".vfxblock", StringComparison.OrdinalIgnoreCase))
+            .Select(f => f.Replace('\\', '/'))
+            .Where(f => !string.Equals(f, subPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var texts = new Dictionary<string, string>();
+        foreach (var f in graphs) { try { texts[f] = System.IO.File.ReadAllText(f); } catch (System.IO.IOException) { } }
+
+        var users = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Queue<string>();
+        pending.Enqueue(AssetDatabase.AssetPathToGUID(subPath));
+        var seenGuids = new HashSet<string>();
+        while (pending.Count > 0)
+        {
+            var guid = pending.Dequeue();
+            if (string.IsNullOrEmpty(guid) || !seenGuids.Add(guid)) continue;
+            var needle = "guid: " + guid;
+            foreach (var kv in texts)
+            {
+                if (users.Contains(kv.Key) || kv.Value.IndexOf(needle, StringComparison.Ordinal) < 0) continue;
+                users.Add(kv.Key);
+                pending.Enqueue(AssetDatabase.AssetPathToGUID(kv.Key));   // its own users depend on the subgraph too
+            }
+        }
+
+        // Keep what GetDependencies finds as well (e.g. a reference the text scan cannot see).
+        foreach (var p in AssetDatabase.FindAssets("t:VisualEffectAsset").Select(AssetDatabase.GUIDToAssetPath))
+            if (p.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) && !string.Equals(p, subPath, StringComparison.OrdinalIgnoreCase)
+                && AssetDatabase.GetDependencies(p, true).Any(d => string.Equals(d, subPath, StringComparison.OrdinalIgnoreCase)))
+                users.Add(p);
+
+        return users.Where(p => p.EndsWith(".vfx", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     static string CompileReport(VFXGraph g)

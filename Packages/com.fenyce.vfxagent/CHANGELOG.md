@@ -4,6 +4,15 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the version follows [Semantic Versioning](https://semver.org/).
 
+## [0.1.4] - 2026-12-03
+
+### Fixed
+- `refreshparents` reported `no root .vfx parents` for graphs that use the subgraph: it relied on
+  `AssetDatabase.GetDependencies`, which lists no subgraph for graphs saved with an empty `m_SubgraphDependencies`
+  (seen on Unity 6000.6.9f1 / VFX Graph 17.6.0, also right after `addsubgraph` + `save`). Parents are now also found by
+  scanning the `.vfx` / `.vfxoperator` / `.vfxblock` files under `Assets/` for the subgraph's GUID, through nested
+  subgraphs. The self-test checks that `refreshparents` refreshes the parent of an operator and of a block subgraph.
+
 ## [0.1.3] - 2026-11-18
 
 Lessons from a particle lab in a real project (a 4M-particle GPU dust field with emergent filaments, touch ripples,

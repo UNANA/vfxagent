@@ -194,8 +194,10 @@ context made by `addctx`, `addsubgraph ctx` or `clippaste` earlier in the same s
   A file written to disk in the same session is imported first. The op FAILS (and rolls back) when the block reports a
   validation error (e.g. "The attribute `stripIndex` is not writable"): such a block would be skipped at compile time
   while the compile report says success. It WARNS when the file defines several attribute functions (see Lessons).
-- `refreshparents <subgraph asset path>` - after saving the subgraph, find every root `.vfx` in `Assets/` whose
-  recursive dependencies include it, then `PrepareGraph()` and force-reimport each one (logging every refreshed path).
+- `refreshparents <subgraph asset path>` - after saving the subgraph, find every root `.vfx` in `Assets/` that uses
+  it, directly or through other subgraphs, then `PrepareGraph()` and force-reimport each one (logging every refreshed
+  path). Parents are found by scanning the graph files for the subgraph's GUID as well as by
+  `AssetDatabase.GetDependencies`, which misses graphs saved with an empty `m_SubgraphDependencies`.
   e.g. `refreshparents Assets/VFX/Density.vfxoperator`
 - `save` / `compile` / `describe` - save; print a Runtime-mode compile report (check `systems=` > 0; it also lists every
   model validation error as `INVALID [...]`, the badges the graph window shows); print a Describe dump into the report.

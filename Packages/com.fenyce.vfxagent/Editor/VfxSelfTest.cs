@@ -145,6 +145,7 @@ public static class VfxSelfTest
             "link2 O:S1.Y \"B:Spawn/Constant Spawn Rate/Rate\"", "save",
             $"newsubgraph block {block}", "subparam in float \"Amt\" 2", "save",
             $"copy {Src} {parent2}", $"addsubgraph block Update {block}", "save",
+            $"refreshparents {sub}", $"refreshparents {block}",
             $"open {sub}", $"addsubgraph op {sub} Self");
 
         string t21Build = S(
@@ -243,6 +244,9 @@ public static class VfxSelfTest
             C("subgraph", subgraph,
                 Log("addsubgraph block"),
                 Log("cannot reference itself"),
+                Log($"refreshed {parent}"),
+                Log($"refreshed {parent2}"),
+                Log("no root .vfx parents", not: true),
                 Desc(parent, "in  Rate : Single = 64  <- O"),
                 Desc(parent, ".Y")),
             C("unlink_removeop", t21Build,
